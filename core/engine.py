@@ -80,6 +80,10 @@ MODEL_REGISTRY = {
     }
 }
 
+# Backward compatibility aliases
+MODEL_REGISTRY["swinir_denoise"] = MODEL_REGISTRY["swinir_denoise_15"]
+MODEL_REGISTRY["swinir_car"] = MODEL_REGISTRY["swinir_car_jpeg40"]
+
 _LOADED_MODELS = {}
 
 def get_device_info():

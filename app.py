@@ -11,6 +11,10 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
+import importlib
+import core.engine
+importlib.reload(core.engine)
+
 from core.engine import (
     MODEL_REGISTRY,
     get_device_info,
@@ -214,7 +218,8 @@ with tab_single:
             else:
                 selected_model_key = "nafnet_deblur"
 
-            st.caption(f"ℹ️ {MODEL_REGISTRY[selected_model_key]['description']}")
+            desc = MODEL_REGISTRY.get(selected_model_key, {}).get("description", "Neural restoration model.")
+            st.caption(f"ℹ️ {desc}")
 
         with col_scope:
             scope_mode = st.radio(
