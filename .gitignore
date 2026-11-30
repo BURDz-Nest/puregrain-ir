@@ -1,0 +1,20 @@
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+
+# Models (weights are downloaded on demand or hosted separately)
+models/*.pth
+models/*.onnx
+
+# Exports and temp files
+exports/
+*.tmp
+
+# Virtual environment
+venv/
+.env/
+
+# IDE files
+.vscode/
+.idea/
