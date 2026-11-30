@@ -179,77 +179,61 @@ with tab_single:
         with col_model:
             model_choices = {
                 "swinir_denoise": "🟢 SwinIR Color Denoise — Smooth Noise, Grain & Artifacts",
-                "nafnet_deblur": "🔵 NAFNet Motion Deblur — Fix Blur, Sharpen Rider, Helmet & Edges"
+                "nafnet_deblur": "🔵 NAFNet Motion Deblur — Fix Blur, Sharpen Outlines & Fine Edges"
             }
             selected_model_key = st.radio(
                 "Restoration Task:",
                 options=list(model_choices.keys()),
                 format_func=lambda k: model_choices[k],
                 index=0 if st.session_state.last_model_key == "swinir_denoise" else 1,
-                help="SwinIR smooths asphalt/grain. NAFNet recovers motion sharpness without altering grain."
+                help="SwinIR smooths grain and sensor noise. NAFNet recovers shutter motion blur and edge sharpness."
             )
 
         with col_scope:
             scope_mode = st.radio(
-                "Processing Scope (Speed Optimization):",
-                ["⚡ Fast ROI Preview (1024×1024 ~12s)", "🖼️ Full Image (10.1 MP ~2.5min)"],
+                "Processing Scope:",
+                ["⚡ Fast ROI Preview (1024×1024 ~12s)", "🖼️ Full Image (~2.5min)"],
                 index=0,
-                help="Fast Preview runs 4 tiles in ~12 seconds so you can adjust sliders immediately without waiting."
+                help="Fast Preview processes a 1024×1024 region in ~12 seconds so you can dial in sliders immediately."
             )
 
-            focus_preset = "Rider & Helmet"
+            focus_preset = "🎯 Center Frame"
+            custom_x, custom_y = 50, 50
             if "Fast ROI Preview" in scope_mode:
                 focus_preset = st.selectbox(
-                    "Preview Focus Region:",
-                    ["🚴 Rider & Helmet (Center-Right)", "🎯 Frame Center", "🎨 Asphalt & Foreground", "📐 Top-Left Background"]
+                    "Preview Region:",
+                    ["🎯 Center Frame", "↖️ Top-Left", "↗️ Top-Right", "↙️ Bottom-Left", "↘️ Bottom-Right", "⚙️ Custom Position"]
                 )
+                if focus_preset == "⚙️ Custom Position":
+                    cx_col, cy_col = st.columns(2)
+                    with cx_col:
+                        custom_x = st.slider("X Position (%)", 0, 100, 50)
+                    with cy_col:
+                        custom_y = st.slider("Y Position (%)", 0, 100, 50)
 
         # Calculate crop coordinates if in preview mode
         active_crop_box = None
         if "Fast ROI Preview" in scope_mode:
             crop_sz = 1024
-            if "Rider" in focus_preset:
-                # Biker in CustomEdit.jpg is around X:1350..2374, Y:700..1724
-                cx, cy = int(W * 0.52), int(H * 0.42)
-            elif "Asphalt" in focus_preset:
-                cx, cy = int(W * 0.35), int(H * 0.70)
-            elif "Top-Left" in focus_preset:
-                cx, cy = int(W * 0.25), int(H * 0.25)
-            else:
+            if focus_preset == "🎯 Center Frame":
                 cx, cy = W // 2, H // 2
+            elif focus_preset == "↖️ Top-Left":
+                cx, cy = int(W * 0.25), int(H * 0.25)
+            elif focus_preset == "↗️ Top-Right":
+                cx, cy = int(W * 0.75), int(H * 0.25)
+            elif focus_preset == "↙️ Bottom-Left":
+                cx, cy = int(W * 0.25), int(H * 0.75)
+            elif focus_preset == "↘️ Bottom-Right":
+                cx, cy = int(W * 0.75), int(H * 0.75)
+            else:
+                cx, cy = int(W * (custom_x / 100.0)), int(H * (custom_y / 100.0))
 
             left = max(0, min(W - crop_sz, cx - crop_sz // 2))
             top = max(0, min(H - crop_sz, cy - crop_sz // 2))
             active_crop_box = (left, top, left + crop_sz, top + crop_sz)
 
-        # Run Buttons & Precomputed Instant Loads
-        col_btn1, col_btn2, col_btn3 = st.columns([1.2, 1, 1])
-        with col_btn1:
-            run_btn = st.button("🚀 Run AI Restoration", type="primary", use_container_width=True)
-        with col_btn2:
-            precomputed_swin = r"C:\Users\walma\Desktop\CustomEdit_SwinIR_Denoise.jpg"
-            if os.path.exists(precomputed_swin) and source_filename.lower().startswith("customedit"):
-                if st.button("⚡ Instant SwinIR Full (Precomputed)", use_container_width=True):
-                    swin_pil = Image.open(precomputed_swin).convert("RGB")
-                    st.session_state.ai_result = np.array(swin_pil)
-                    st.session_state.orig_np = np.array(working_img)
-                    st.session_state.last_processed_file = source_filename
-                    st.session_state.active_model_name = "SwinIR Color Denoise"
-                    st.session_state.last_model_key = "swinir_denoise"
-                    st.session_state.crop_box_used = None
-                    st.success("Loaded precomputed SwinIR Full 10.1 MP image!")
-        with col_btn3:
-            precomputed_naf = r"C:\Users\walma\Desktop\CustomEdit_NAFNet_Deblur.jpg"
-            if os.path.exists(precomputed_naf) and source_filename.lower().startswith("customedit"):
-                if st.button("⚡ Instant Deblur Full (Precomputed)", use_container_width=True):
-                    naf_pil = Image.open(precomputed_naf).convert("RGB")
-                    st.session_state.ai_result = np.array(naf_pil)
-                    st.session_state.orig_np = np.array(working_img)
-                    st.session_state.last_processed_file = source_filename
-                    st.session_state.active_model_name = "NAFNet Motion Deblur"
-                    st.session_state.last_model_key = "nafnet_deblur"
-                    st.session_state.crop_box_used = None
-                    st.success("Loaded precomputed NAFNet Deblur Full 10.1 MP image!")
+        # Run Button
+        run_btn = st.button("🚀 Run AI Restoration", type="primary", use_container_width=True)
 
         if run_btn:
             progress_bar = st.progress(0.0)
@@ -297,28 +281,15 @@ with tab_single:
             
             st.subheader(f"3️⃣ Real-Time Restoration Amount & Fullscreen 1:1 Inspector")
             
-            # Pinned Restoration Amount Slider & Presets
-            slider_col, preset_col = st.columns([2.5, 1.5])
-            with slider_col:
-                amount = st.slider(
-                    f"**Restoration Amount (%):**",
-                    min_value=0,
-                    max_value=100,
-                    value=70,
-                    step=1,
-                    help="0% = 100% Original | 100% = Full AI. Recommended 60%-75% for natural skin/asphalt texture."
-                )
-            with preset_col:
-                st.write("**Quick Presets:**")
-                p_c1, p_c2, p_c3, p_c4 = st.columns(4)
-                if p_c1.button("40%"):
-                    amount = 40
-                if p_c2.button("60%"):
-                    amount = 60
-                if p_c3.button("75% (Opt)"):
-                    amount = 75
-                if p_c4.button("100%"):
-                    amount = 100
+            # Restoration Amount Slider
+            amount = st.slider(
+                f"**Restoration Amount (%):**",
+                min_value=0,
+                max_value=100,
+                value=70,
+                step=1,
+                help="0% = 100% Original | 100% = Full AI Restoration. 60%-75% is often ideal to preserve natural texture."
+            )
 
             # Instantaneous NumPy blend calculation (<5 ms)
             blended_np = blend_images(st.session_state.orig_np, st.session_state.ai_result, amount)
@@ -341,9 +312,9 @@ with tab_single:
                     with pan_c1:
                         zoom_box_size = st.selectbox("Zoom Window Size:", [600, 800, 1000, 1200], index=1)
                     with pan_c2:
-                        pan_x_pct = st.slider("Pan Horizontal (X):", 0, 100, 52)
+                        pan_x_pct = st.slider("Pan Horizontal (X):", 0, 100, 50)
                     with pan_c3:
-                        pan_y_pct = st.slider("Pan Vertical (Y):", 0, 100, 42)
+                        pan_y_pct = st.slider("Pan Vertical (Y):", 0, 100, 50)
 
                     # Compute crop window
                     img_w, img_h = current_orig_img.size
