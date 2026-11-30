@@ -23,7 +23,7 @@ if exist "%LOCAL_VENV%\Scripts\python.exe" (
     where python >nul 2>&1
     if %errorlevel% neq 0 (
         echo [ERROR] Python is not installed or not in PATH!
-        echo Please install Python 3.10 or 3.11 from https://www.python.org/downloads/
+        echo Please install Python 3.10+ from https://www.python.org/downloads/
         pause
         exit /b 1
     )
@@ -33,10 +33,14 @@ if exist "%LOCAL_VENV%\Scripts\python.exe" (
     set "PY_EXE=%LOCAL_VENV%\Scripts\python.exe"
     set "VENV_DIR=%LOCAL_VENV%"
 
-    echo [*] Installing PyTorch with CUDA 12.4 acceleration...
+    echo [*] Installing PyTorch with CUDA 12.6 acceleration...
     "%PY_EXE%" -m pip install --upgrade pip
-    "%PY_EXE%" -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cu124
-    
+    "%PY_EXE%" -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cu126
+    if !errorlevel! neq 0 (
+        echo [*] CUDA 12.6 wheels unavailable, trying CUDA 12.4...
+        "%PY_EXE%" -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cu124
+    )
+
     echo [*] Installing application dependencies...
     "%PY_EXE%" -m pip install -r requirements.txt
 )
@@ -56,10 +60,7 @@ echo  Network URL:  http://0.0.0.0:8501
 echo ============================================================
 echo.
 
-REM 3. Open browser automatically
-start "" http://localhost:8501
-
-REM 4. Launch Streamlit server
-"%PY_EXE%" -m streamlit run app.py --server.port 8501 --server.address 0.0.0.0
+REM 3. Launch Streamlit server (auto-opens browser once ready; skips onboarding prompt)
+"%PY_EXE%" -m streamlit run app.py --server.port 8501 --server.address 0.0.0.0 --browser.serverAddress localhost --browser.serverPort 8501 --browser.gatherUsageStats false --server.headless false
 
 pause
