@@ -11,19 +11,72 @@ from core.nafnet import NAFNet
 from core.swinir import SwinIR
 
 MODEL_REGISTRY = {
-    "swinir_denoise": {
-        "name": "SwinIR Color Denoise (Smooth Noise & Grain)",
+    # 1. SwinIR Color Denoise Models
+    "swinir_denoise_15": {
+        "name": "SwinIR Denoise — Mild (σ=15)",
+        "task": "denoise",
+        "level": "Mild (σ=15)",
         "filename": "SwinIR-M_colorDN_noise15.pth",
         "url": "https://github.com/JingyunLiang/SwinIR/releases/download/v0.0/005_colorDN_DFWB_s128w8_SwinIR-M_noise15.pth",
         "type": "swinir",
-        "description": "Transformer-based noise reduction. Smooths out grain and artifacts across asphalt, sky, and textures."
+        "window_size": 8,
+        "img_size": 128,
+        "description": "Mild sensor noise. Best for daytime photos and subtle grain (ISO 100–800)."
     },
+    "swinir_denoise_25": {
+        "name": "SwinIR Denoise — Medium (σ=25)",
+        "task": "denoise",
+        "level": "Medium (σ=25)",
+        "filename": "SwinIR-M_colorDN_noise25.pth",
+        "url": "https://github.com/JingyunLiang/SwinIR/releases/download/v0.0/005_colorDN_DFWB_s128w8_SwinIR-M_noise25.pth",
+        "type": "swinir",
+        "window_size": 8,
+        "img_size": 128,
+        "description": "Moderate noise. Best for indoor lighting, shaded areas, and visible grain (ISO 1600–3200)."
+    },
+    "swinir_denoise_50": {
+        "name": "SwinIR Denoise — Heavy (σ=50)",
+        "task": "denoise",
+        "level": "Heavy (σ=50)",
+        "filename": "SwinIR-M_colorDN_noise50.pth",
+        "url": "https://github.com/JingyunLiang/SwinIR/releases/download/v0.0/005_colorDN_DFWB_s128w8_SwinIR-M_noise50.pth",
+        "type": "swinir",
+        "window_size": 8,
+        "img_size": 128,
+        "description": "Heavy noise. Best for high-ISO night shots, dark shadows, and severe grain (ISO 6400+)."
+    },
+    # 2. SwinIR JPEG Compression Artifact Removal (CAR)
+    "swinir_car_jpeg40": {
+        "name": "SwinIR JPEG De-Artifact — Standard (Q40)",
+        "task": "car",
+        "level": "Standard (Q40)",
+        "filename": "SwinIR-M_colorCAR_jpeg40.pth",
+        "url": "https://github.com/JingyunLiang/SwinIR/releases/download/v0.0/006_colorCAR_DFWB_s126w7_SwinIR-M_jpeg40.pth",
+        "type": "swinir",
+        "window_size": 7,
+        "img_size": 126,
+        "description": "Rescues compressed JPEG photos from social media (Instagram, Facebook), web downloads, or messaging apps."
+    },
+    "swinir_car_jpeg10": {
+        "name": "SwinIR JPEG De-Artifact — Aggressive (Q10)",
+        "task": "car",
+        "level": "Aggressive (Q10)",
+        "filename": "SwinIR-M_colorCAR_jpeg10.pth",
+        "url": "https://github.com/JingyunLiang/SwinIR/releases/download/v0.0/006_colorCAR_DFWB_s126w7_SwinIR-M_jpeg10.pth",
+        "type": "swinir",
+        "window_size": 7,
+        "img_size": 126,
+        "description": "Heavy compression rescue. Eliminates 8x8 blocky compression artifacts from low-bitrate video stills."
+    },
+    # 3. NAFNet Motion Deblur
     "nafnet_deblur": {
-        "name": "NAFNet Motion Deblur (Sharpen Details & Edges)",
+        "name": "NAFNet Motion Deblur (GoPro)",
+        "task": "deblur",
+        "level": "GoPro Width-64",
         "filename": "NAFNet-GoPro-width64.pth",
         "url": "https://huggingface.co/mikestealth/nafnet-models/resolve/main/NAFNet-GoPro-width64.pth",
         "type": "nafnet",
-        "description": "Recovers motion blur and shutter softness. Sharpens facial features, helmet, spokes, and fine edges. (Does NOT smooth noise)."
+        "description": "Recovers optical motion blur and shutter softness. Restores facial features, outlines, and fine edges."
     }
 }
 
@@ -36,15 +89,19 @@ def get_device_info():
         return "cuda", name, round(vram_gb, 1)
     return "cpu", "CPU", 0.0
 
-def get_optimal_tile_size(model_type, vram_gb):
+def get_optimal_tile_size(model_type, vram_gb, window_size=8):
     if vram_gb >= 16:  # e.g. RTX 3090, 4090
         if model_type == "nafnet":
             return 2048, 128
+        elif window_size == 7:
+            return 1008, 70
         else:
             return 1024, 96
     else:  # e.g. 8GB VRAM (RTX 2080, 3070)
         if model_type == "nafnet":
             return 1280, 128
+        elif window_size == 7:
+            return 504, 56
         else:
             return 512, 64
 
@@ -99,7 +156,9 @@ def load_model(model_key, models_dir, device="cuda"):
                        enc_blk_nums=enc_blks, dec_blk_nums=dec_blks)
         model.load_state_dict(cleaned, strict=True)
     elif meta["type"] == "swinir":
-        model = SwinIR(upscale=1, in_chans=3, img_size=128, window_size=8,
+        win_sz = meta.get("window_size", 8)
+        im_sz = meta.get("img_size", 128)
+        model = SwinIR(upscale=1, in_chans=3, img_size=im_sz, window_size=win_sz,
                        img_range=1., depths=[6, 6, 6, 6, 6, 6], embed_dim=180,
                        num_heads=[6, 6, 6, 6, 6, 6], mlp_ratio=2, upsampler='',
                        resi_connection='1conv')
@@ -119,15 +178,17 @@ def restore_image(pil_img, model_key, models_dir, tile_size=None, tile_overlap=N
     meta = MODEL_REGISTRY[model_key]
     model = load_model(model_key, models_dir, device)
 
+    win_sz = meta.get("window_size", 8 if meta["type"] == "swinir" else 1)
+
     if tile_size is None or tile_overlap is None:
-        def_tile, def_overlap = get_optimal_tile_size(meta["type"], vram)
+        def_tile, def_overlap = get_optimal_tile_size(meta["type"], vram, window_size=win_sz)
         tile_size = tile_size or def_tile
         tile_overlap = tile_overlap or def_overlap
 
-    # Ensure multiple of 8 for SwinIR
+    # Ensure divisible by window_size for SwinIR
     if meta["type"] == "swinir":
-        tile_size = (tile_size // 8) * 8
-        tile_overlap = (tile_overlap // 8) * 8
+        tile_size = (tile_size // win_sz) * win_sz
+        tile_overlap = (tile_overlap // win_sz) * win_sz
 
     raw_rgb = pil_img.convert("RGB")
     W, H = raw_rgb.size
@@ -137,8 +198,8 @@ def restore_image(pil_img, model_key, models_dir, tile_size=None, tile_overlap=N
     t_h = min(tile_size, H)
     t_w = min(tile_size, W)
     if meta["type"] == "swinir":
-        t_h = (t_h // 8) * 8
-        t_w = (t_w // 8) * 8
+        t_h = (t_h // win_sz) * win_sz
+        t_w = (t_w // win_sz) * win_sz
 
     is_cuda = (device == "cuda")
     cuda_major = torch.cuda.get_device_capability()[0] if is_cuda else 0

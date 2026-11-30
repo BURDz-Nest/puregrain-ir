@@ -88,7 +88,7 @@ if "last_processed_file" not in st.session_state:
 if "active_model_name" not in st.session_state:
     st.session_state.active_model_name = None
 if "last_model_key" not in st.session_state:
-    st.session_state.last_model_key = "swinir_denoise"
+    st.session_state.last_model_key = "swinir_denoise_15"
 if "crop_box_used" not in st.session_state:
     st.session_state.crop_box_used = None
 
@@ -177,17 +177,44 @@ with tab_single:
         col_model, col_scope = st.columns([1.3, 1])
 
         with col_model:
-            model_choices = {
-                "swinir_denoise": "🟢 SwinIR Color Denoise — Smooth Noise, Grain & Artifacts",
-                "nafnet_deblur": "🔵 NAFNet Motion Deblur — Fix Blur, Sharpen Outlines & Fine Edges"
-            }
-            selected_model_key = st.radio(
+            task_category = st.radio(
                 "Restoration Task:",
-                options=list(model_choices.keys()),
-                format_func=lambda k: model_choices[k],
-                index=0 if st.session_state.last_model_key == "swinir_denoise" else 1,
-                help="SwinIR smooths grain and sensor noise. NAFNet recovers shutter motion blur and edge sharpness."
+                ["🟢 Color Denoise (SwinIR)", "🔵 Motion Deblur (NAFNet)", "🟠 JPEG De-Artifact (SwinIR-CAR)"],
+                index=0 if "denoise" in st.session_state.last_model_key else (1 if "deblur" in st.session_state.last_model_key else 2),
+                help="SwinIR smooths grain and sensor noise. NAFNet fixes optical/motion blur. SwinIR-CAR rescues compressed JPEG/social media photos."
             )
+
+            if "Color Denoise" in task_category:
+                denoise_strength = st.selectbox(
+                    "Denoise Intensity Profile:",
+                    ["🟢 Mild (σ=15) — Daytime / Subtle Grain (ISO 100–800)",
+                     "🟡 Medium (σ=25) — Moderate Noise / Indoor (ISO 1600–3200)",
+                     "🔴 Heavy (σ=50) — Severe Grain / Night Shots (ISO 6400+)"],
+                    index=0 if st.session_state.last_model_key.endswith("15") else (1 if st.session_state.last_model_key.endswith("25") else (2 if st.session_state.last_model_key.endswith("50") else 0))
+                )
+                if "Mild" in denoise_strength:
+                    selected_model_key = "swinir_denoise_15"
+                elif "Medium" in denoise_strength:
+                    selected_model_key = "swinir_denoise_25"
+                else:
+                    selected_model_key = "swinir_denoise_50"
+
+            elif "JPEG De-Artifact" in task_category:
+                car_strength = st.selectbox(
+                    "Compression Rescue Level:",
+                    ["Standard (Quality 40) — Instagram, Facebook & Web Photos",
+                     "Aggressive (Quality 10) — Heavy Blockiness & Video Frame Stills"],
+                    index=0 if "jpeg40" in st.session_state.last_model_key else 1
+                )
+                if "Standard" in car_strength:
+                    selected_model_key = "swinir_car_jpeg40"
+                else:
+                    selected_model_key = "swinir_car_jpeg10"
+
+            else:
+                selected_model_key = "nafnet_deblur"
+
+            st.caption(f"ℹ️ {MODEL_REGISTRY[selected_model_key]['description']}")
 
         with col_scope:
             scope_mode = st.radio(
@@ -360,13 +387,20 @@ with tab_single:
             st.divider()
             st.subheader("🥞 Pipeline Stacking (Chain Deblur + Denoise)")
             st.markdown("""
-            Want to combine both models? For example, **Denoise the grain first**, then **Deblur the rider's motion**!
+            Want to combine multiple models? For example, **De-Artifact compression first**, **Denoise the grain**, then **Deblur fine details**!
             """)
             
             col_stack1, col_stack2 = st.columns([1.5, 1])
             with col_stack1:
-                next_suggested = "nafnet_deblur" if st.session_state.last_model_key == "swinir_denoise" else "swinir_denoise"
-                next_label = "NAFNet Deblur" if next_suggested == "nafnet_deblur" else "SwinIR Denoise"
+                if "denoise" in st.session_state.last_model_key:
+                    next_suggested = "nafnet_deblur"
+                    next_label = "NAFNet Deblur"
+                elif "car" in st.session_state.last_model_key:
+                    next_suggested = "swinir_denoise_15"
+                    next_label = "SwinIR Denoise"
+                else:
+                    next_suggested = "swinir_denoise_15"
+                    next_label = "SwinIR Denoise"
                 
                 if is_preview_crop:
                     st.info("⚠️ Note: You are currently previewing a 1024×1024 crop. Switch Scope to 'Full Image' and run once to stack the full image.")
@@ -435,7 +469,7 @@ with tab_batch:
     
     col_b_mod, col_b_amt = st.columns(2)
     with col_b_mod:
-        b_model_key = st.selectbox("Batch Model:", ["swinir_denoise", "nafnet_deblur"], format_func=lambda k: MODEL_REGISTRY[k]["name"])
+        b_model_key = st.selectbox("Batch Model:", list(MODEL_REGISTRY.keys()), format_func=lambda k: MODEL_REGISTRY[k]["name"])
     with col_b_amt:
         batch_amount = st.slider("Restoration Amount (%):", 0, 100, 70)
     

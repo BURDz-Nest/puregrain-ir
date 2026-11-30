@@ -57,14 +57,22 @@ chmod +x run.sh
 
 ## 🧠 AI Model Architectures
 
-1. **SwinIR Color Denoise** (`SwinIR-M_colorDN_noise15`):
-   * Image Restoration Transformer with shifted window self-attention.
-   * Eliminates chromatic noise, high-ISO sensor grain, and dark shadow blotches.
-2. **NAFNet Motion Deblur** (`NAFNet-GoPro-width64`):
-   * Nonlinear Activation Free Network.
-   * Recovers motion blur from camera shake or fast-moving action subjects, sharpening fine edges and facial details.
+1. **SwinIR Color Denoise** (Multi-Level Noise Profiles):
+   * Image Restoration Transformer with shifted window self-attention ($128\times128$, window size 8).
+   * **🟢 Mild ($\sigma=15$)**: Best for daytime photos, subtle grain, and fine textures (ISO 100–800).
+   * **🟡 Medium ($\sigma=25$)**: Best for shaded areas, indoor lighting, and moderate sensor grain (ISO 1600–3200).
+   * **🔴 Heavy ($\sigma=50$)**: Maximum noise removal for high-ISO night shots, dark shadows, and severe sensor blotches (ISO 6400+).
 
-*(Weights download automatically on first run and are cached in the `models/` directory).*
+2. **SwinIR JPEG De-Artifact (SwinIR-CAR)**:
+   * Compression Artifact Reduction Transformer ($126\times126$, window size 7).
+   * **Standard (Quality 40)**: Cleans up compressed web photos from Instagram, Facebook, and messaging apps without blurring details.
+   * **Aggressive (Quality 10)**: Rescues heavily compressed video frame stills and eliminates $8\times8$ DCT blocking artifacts.
+
+3. **NAFNet Motion Deblur** (`NAFNet-GoPro-width64`):
+   * Nonlinear Activation Free Network.
+   * Recovers motion blur from camera shake or fast-moving action subjects, sharpening fine edges, eyes, hair, and outlines.
+
+*(All model weights are downloaded automatically on first run and cached in the `models/` directory).*
 
 ---
 
