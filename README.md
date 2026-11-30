@@ -1,62 +1,113 @@
-# PhotoRestore AI Studio ✨
+# PureGrain IR ✨
+**Pure Grain Image Restoration & Deblurring Studio**
 
-An open-source, neural image restoration and photo development tool powered by **NAFNet** and **SwinIR**, designed for high-resolution photo recovery, deblurring, and noise reduction.
+[![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
+[![PyTorch](https://img.shields.io/badge/PyTorch-2.0+-ee4c2c.svg)](https://pytorch.org/)
+[![CUDA Accelerated](https://img.shields.io/badge/CUDA-FP16%20%2F%20BF16-green.svg)](https://developer.nvidia.com/cuda-zone)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
----
-
-## Key Features
-
-* **Real-Time "Amount" Blending (0% – 100%)**:  
-  Never get stuck with "over-cooked" or plastic-looking skin/asphalt. The neural inference runs once, after which you can slide between 0% (Original) and 100% (AI) in real time with 0ms lag.
-* **Dual AI Architecture**:
-  * **NAFNet Motion Deblur**: Recovers camera shake, high-speed shutter softness, and restores fine textures (facial features, eyes, spokes, license/race plates).
-  * **SwinIR Color Denoise**: Transformer-based noise reduction for grain removal and smooth tonal transitions.
-* **Seamless 2D Overlap Tiling**:
-  * Handles full 10MP – 60MP+ images without CUDA Out-Of-Memory errors.
-  * Uses cosine-tapered weight blending so there are never visible tile seams.
-* **Network Hostable**:
-  * Run on your desktop GPU (e.g. RTX 3090) and edit photos from your laptop, iPad, or phone across your home Wi-Fi or securely over **Tailscale**.
-* **100% Crop Inspector**:
-  * Compare 1:1 pixel crops side-by-side to judge texture and sharpness before exporting.
-* **Batch Processing Tab**:
-  * Point to any folder and batch-process an entire photoshoot automatically.
+**PureGrain IR** is an open-source, neural image restoration studio built for photographers and digital creators. Powered by modern deep-learning architectures (**SwinIR** Transformer and **NAFNet** CNN), PureGrain IR removes sensor noise, grain, and high-frequency digital artifacts while restoring shutter blur and edge crispness.
 
 ---
 
-## Quick Start (Windows)
+## ⚡ 1-Click Auto Launch
 
-1. Double-click `run.bat`
-2. Open your browser to `http://localhost:8501`
+### Windows:
+Simply clone or download this repository and double-click **`run.bat`**:
+```cmd
+git clone https://github.com/BURDz-Nest/puregrain-ir.git
+cd puregrain-ir
+run.bat
+```
+> **Note**: `run.bat` automatically configures the Python virtual environment, installs PyTorch with CUDA acceleration, downloads required dependencies, opens your default web browser, and launches the studio at `http://localhost:8501`.
+
+### Linux / macOS:
+```bash
+git clone https://github.com/BURDz-Nest/puregrain-ir.git
+cd puregrain-ir
+chmod +x run.sh
+./run.sh
+```
 
 ---
 
-## Hosting on Your RTX 3090 Desktop (Remote Access)
+## 🚀 Key Features
 
-1. Run `run.bat` on your RTX 3090 machine.
-2. From your laptop (or phone):
-   * Over Home Wi-Fi: Navigate to `http://<desktop-local-ip>:8501`
-   * Over Tailscale: Navigate to `http://<desktop-tailscale-name-or-ip>:8501`
-3. Enjoy RTX 3090 inference speeds on any remote device!
+* **🎚️ Real-Time "Amount" Blending (0% – 100%)**:  
+  Never get stuck with "over-cooked", plastic, or clay-like textures. The AI model runs once to produce the restored tensor, after which you can adjust the blend slider in real-time ($<5\text{ ms}$ latency) between $0\%$ (Original) and $100\%$ (Full AI). Recommended range: $60\% - 75\%$ for natural skin and texture retention.
+
+* **🥞 Sequential Pipeline Stacking (Chain Deblur + Denoise)**:  
+  Chain multiple restoration passes together in a non-destructive pipeline:
+  $$\text{Original Photo} \longrightarrow \text{SwinIR Denoise (70\%)} \longrightarrow \text{NAFNet Deblur (40\%)}$$
+  One-click **"🥞 Use This Blended Result as Base for Step 2"** lets you eliminate sensor grain first, then sharpen fine outlines (eyes, hair, helmet, spokes) right on top.
+
+* **🔍 100% Pixel Zoom & 1:1 Inspector**:  
+  Inspect native, uncompressed sensor pixels before and after restoration. Includes interactive X/Y pan controls and an **A/B Blink Test** toggle to see exact pixel recovery without web browser downsampling blur.
+
+* **⚡ Fast ROI Preview Mode (~12s)**:  
+  Don't wait for massive 10MP–60MP photos just to test slider values. Select **Fast Preview (1024×1024)** with universal quadrant/custom presets to preview fine details in seconds before rendering the full photo.
+
+* **🧱 Seamless 2D Overlap Tiling**:  
+  Process images of any resolution (10MP to 100MP+) on standard GPUs without CUDA Out-Of-Memory (OOM) errors. Cosine-tapered weight blending ensures zero visible tile boundary seams.
+
+* **📁 Batch Processing Tab**:  
+  Point to any directory to automatically denoise or deblur an entire photoshoot with your preferred blend strength.
 
 ---
 
-## Installation from Scratch (for RTX 3090 or new PCs)
+## 🧠 AI Model Architectures
+
+1. **SwinIR Color Denoise** (`SwinIR-M_colorDN_noise15`):
+   * Image Restoration Transformer with shifted window self-attention.
+   * Eliminates chromatic noise, high-ISO sensor grain, and dark shadow blotches.
+2. **NAFNet Motion Deblur** (`NAFNet-GoPro-width64`):
+   * Nonlinear Activation Free Network.
+   * Recovers motion blur from camera shake or fast-moving action subjects, sharpening fine edges and facial details.
+
+*(Weights download automatically on first run and are cached in the `models/` directory).*
+
+---
+
+## 🌐 Remote GPU Hosting (e.g. RTX 3090 / Headless Server)
+
+You can run PureGrain IR on a powerful desktop or server with an RTX 3090/4090 and edit photos from a laptop, iPad, or phone across your home network:
+
+1. Launch `run.bat` or `./run.sh` on the host PC.
+2. The server binds to `0.0.0.0:8501`.
+3. Open your browser on any device on your local network:
+   * **Local Network**: `http://<desktop-local-ip>:8501`
+   * **Tailscale / VPN**: `http://<desktop-tailscale-ip>:8501`
+
+---
+
+## 🛠️ Manual Installation (Optional)
+
+If you prefer managing your own Python environment manually:
 
 ```bash
 # 1. Clone repository
-git clone <your-repo-url>
-cd Denoisetool
+git clone https://github.com/BURDz-Nest/puregrain-ir.git
+cd puregrain-ir
 
-# 2. Create virtual environment
+# 2. Create and activate virtual environment
 python -m venv venv
+# Windows:
 venv\Scripts\activate
+# Linux/macOS:
+source venv/bin/activate
 
 # 3. Install PyTorch with CUDA
 pip install torch torchvision --index-url https://download.pytorch.org/whl/cu124
 
-# 4. Install requirements
+# 4. Install dependencies
 pip install -r requirements.txt
 
 # 5. Launch
-streamlit run app.py
+streamlit run app.py --server.port 8501 --server.address 0.0.0.0
 ```
+
+---
+
+## 📄 License
+
+MIT License. Free for personal and commercial use.

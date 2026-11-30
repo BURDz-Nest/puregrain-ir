@@ -25,7 +25,7 @@ os.makedirs(EXPORTS_DIR, exist_ok=True)
 
 # Page configuration
 st.set_page_config(
-    page_title="PhotoRestore AI Studio",
+    page_title="PureGrain IR — Pure Grain Image Restoration",
     page_icon="✨",
     layout="wide",
     initial_sidebar_state="expanded"
@@ -94,8 +94,8 @@ if "crop_box_used" not in st.session_state:
 
 # Sidebar (Hardware + Quick Settings)
 with st.sidebar:
-    st.title("✨ PhotoRestore AI")
-    st.caption("Neural Deblurring & Denoising Studio")
+    st.title("✨ PureGrain IR")
+    st.caption("Pure Grain Image Restoration & Deblurring")
     
     # Hardware Status Widget
     st.markdown(f"""

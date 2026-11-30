@@ -1,25 +1,65 @@
 @echo off
-title PhotoRestore AI Studio
+setlocal enabledelayedexpansion
+title PureGrain IR Studio
 cd /d "%~dp0"
 
-echo ===================================================
-echo        Starting PhotoRestore AI Studio
-echo ===================================================
+echo ============================================================
+echo               PureGrain IR (Image Restoration)
+echo ============================================================
+echo.
 
-REM Check for scratch venv or local venv
-if exist "C:\Users\walma\.gemini\antigravity-cli\brain\4f21906c-69f8-4cf6-aaff-99077feb25a8\scratch\venv\Scripts\python.exe" (
-    set "PY_EXE=C:\Users\walma\.gemini\antigravity-cli\brain\4f21906c-69f8-4cf6-aaff-99077feb25a8\scratch\venv\Scripts\python.exe"
+REM 1. Locate or create Python Environment
+set "SCRATCH_VENV=C:\Users\walma\.gemini\antigravity-cli\brain\4f21906c-69f8-4cf6-aaff-99077feb25a8\scratch\venv"
+set "LOCAL_VENV=%~dp0venv"
+
+if exist "%LOCAL_VENV%\Scripts\python.exe" (
+    set "PY_EXE=%LOCAL_VENV%\Scripts\python.exe"
+    set "VENV_DIR=%LOCAL_VENV%"
+) else if exist "%SCRATCH_VENV%\Scripts\python.exe" (
+    set "PY_EXE=%SCRATCH_VENV%\Scripts\python.exe"
+    set "VENV_DIR=%SCRATCH_VENV%"
 ) else (
-    set "PY_EXE=python"
+    echo [*] Checking for system Python...
+    where python >nul 2>&1
+    if %errorlevel% neq 0 (
+        echo [ERROR] Python is not installed or not in PATH!
+        echo Please install Python 3.10 or 3.11 from https://www.python.org/downloads/
+        pause
+        exit /b 1
+    )
+
+    echo [*] Creating local virtual environment in .\venv ...
+    python -m venv venv
+    set "PY_EXE=%LOCAL_VENV%\Scripts\python.exe"
+    set "VENV_DIR=%LOCAL_VENV%"
+
+    echo [*] Installing PyTorch with CUDA 12.4 acceleration...
+    "%PY_EXE%" -m pip install --upgrade pip
+    "%PY_EXE%" -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cu124
+    
+    echo [*] Installing application dependencies...
+    "%PY_EXE%" -m pip install -r requirements.txt
 )
 
-echo Using Python: %PY_EXE%
+REM 2. Verify Streamlit is installed
+"%PY_EXE%" -c "import streamlit" >nul 2>&1
+if %errorlevel% neq 0 (
+    echo [*] Installing requirements into environment...
+    "%PY_EXE%" -m pip install -r requirements.txt
+)
+
 echo.
-echo Launching GUI server...
-echo Local Access:    http://localhost:8501
-echo Network Access:  http://0.0.0.0:8501
+echo ============================================================
+echo  Starting PureGrain IR Studio...
+echo  Local URL:    http://localhost:8501
+echo  Network URL:  http://0.0.0.0:8501
+echo ============================================================
 echo.
 
+REM 3. Open browser automatically
+start "" http://localhost:8501
+
+REM 4. Launch Streamlit server
 "%PY_EXE%" -m streamlit run app.py --server.port 8501 --server.address 0.0.0.0
 
 pause
